@@ -5,7 +5,7 @@ title: About This Site
 classes: wide
 last_modified_at: '2023-03-02'
 ---
-Current version assembled by [Quicktool](mailto:quicktool@carltons.us), based on the [original site](https://www.angelfire.com/ak/DublinHHH) created and maintained for decades by [Polly](mailto:richard.hadfield@nsai.ie).
+Current version assembled by [Quicktool](mailto:quicktool@carltons.us), based on the original Angelfire site (https://www.angelfire.com/ak/DublinHHH) created and maintained for decades by [Polly](mailto:richard.hadfield@nsai.ie).
 
 Content supplied by all the half-minds who show up.
 

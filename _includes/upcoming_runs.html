@@ -1,0 +1,13 @@
+{% comment %}
+Sets 'upcoming_runs' to runs that are today or later, excluding runs that started more than 3 hours
+before the site was generated. Run keys are YYYYMMDDHHMM integers so they can be compared.
+{% endcomment %}
+{% assign site_date = site.time | date: '%Y%m%d' | plus: 0 %}
+{% assign cutoff = site.time | date: '%s' | minus: 10800 | date: '%Y%m%d%H%M' | plus: 0 %}
+{% assign upcoming_runs = '' | split: '' %}
+{% assign candidate_runs = site.hareline | where_exp: "item", "site_date <= item.ordinal_date" %}
+{% for r in candidate_runs %}
+  {% assign hhmm = r.time | default: '23:59' | remove: ':' | plus: 0 %}
+  {% assign run_key = r.ordinal_date | times: 10000 | plus: hhmm %}
+  {% if run_key > cutoff %}{% assign upcoming_runs = upcoming_runs | push: r %}{% endif %}
+{% endfor %}

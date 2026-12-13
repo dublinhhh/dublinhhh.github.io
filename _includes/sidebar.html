@@ -11,9 +11,8 @@
       {% if s.text %}{{ s.text | markdownify }}{% endif %}
       {% if s.title %}
         {% comment %} This extracts the next run and displays a link {% endcomment %}
-        {% assign site_date = site.time | date: '%Y%m%d' | plus: 0 %}
-        {% assign runs = site.hareline | where_exp: "item", "site_date <= item.ordinal_date" %}
-        {% assign run = runs[0] %}
+        {% include upcoming_runs.html %}
+        {% assign run = upcoming_runs[0] %}
         {% capture dow %}{{ run.date | date: '%A' }}{% endcapture %}
         {% if run.dow and run.dow != 1 %}{% capture dow %}<span style='color:red'>{{ dow }}</span>{% endcapture %}{% endif %}
         <p><a href={{ run.url | relative_url }}>{{ dow }}<br>{{ run.date | date: "%e %b" }} {{ run.time }}<br>{{ run.hares }}<br>{{ run.location }}</a>

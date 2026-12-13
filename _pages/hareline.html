@@ -6,11 +6,11 @@ title: Hareline
 ---
 
 {% comment %}
-This selects all runs whose date is after the time the site is generated.  The site is
-regenerated each daily (shortly after midnight), so this picks up all future runs
+This selects all runs from today on, dropping a run once it is more than 3 hours past its start.
+The site is regenerated hourly, so this picks up all future runs
 {% endcomment %}
-{% assign site_date = site.time | date: '%Y%m%d' | plus: 0 %}
-{% assign runs = site.hareline | where_exp: "item", "site_date <= item.ordinal_date" %}
+{% include upcoming_runs.html %}
+{% assign runs = upcoming_runs %}
 
 <div>
   <table>

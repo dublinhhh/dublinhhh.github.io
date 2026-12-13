@@ -1,10 +1,11 @@
+# (full file with minimal changes from your original)
 name: Deploy Jekyll site to Pages
 
 on:
   push:
     branches: ['main']       # Runs on pushes to branch main
   schedule:
-    - cron: '13 3 * * *'     # Rebuild site daily
+    - cron: '13 * * * *'     # Rebuild site hourly
   workflow_dispatch:         # Allows this workflow to be run manually from the Actions tab
 
 permissions:                 # Set permissions of the GITHUB_TOKEN to allow deployment to GitHub Pages
@@ -19,6 +20,8 @@ concurrency:                 # Allow one concurrent deployment
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      deploy: ${{ steps.check.outputs.deploy }}
     steps:
       - name: 'Checkout'
         uses: actions/checkout@v4
@@ -61,16 +64,72 @@ jobs:
           bundle exec jekyll build --baseurl "${{ steps.pages.outputs.base_path }}"
         env:
           JEKYLL_ENV: production
+      # NEW: ensure custom domain is present in the site artifact
+      - name: 'Ensure CNAME for custom domain'
+        run: |
+          echo "dublinhhh.com" > ./_site/CNAME
+      - name: 'Record commit'
+        run: git rev-parse HEAD > ./_site/commit.txt
+      # Scheduled runs only deploy if the live site is on an older commit or its hareline differs
+      - name: 'Check whether deploy is needed'
+        id: check
+        run: |
+          if [ "${{ github.event_name }}" = 'schedule' ] \
+             && curl -fsSL https://dublinhhh.com/commit.txt | cmp -s - ./_site/commit.txt \
+             && curl -fsSL https://dublinhhh.com/hareline | cmp -s - ./_site/hareline.html; then
+            echo "Live site is up to date, skipping deploy."
+            echo "deploy=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "deploy=true" >> "$GITHUB_OUTPUT"
+          fi
+      # UPDATED: explicitly pass _site path to upload action
       - name: 'Upload artifact'      # Automatically uploads an artifact from the './_site' directory by default
+        if: steps.check.outputs.deploy == 'true'
         uses: actions/upload-pages-artifact@v3
+        with:
+          path: ./_site
 
   deploy:
     environment:
       name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     runs-on: ubuntu-latest
     needs: build
+    if: needs.build.outputs.deploy == 'true'
     steps:
-      - name: 'Deploy to GitHub Pages'
-        id: deployment
+      # Attempt 1
+      - name: 'Deploy to GitHub Pages (attempt 1)'
+        id: deploy1
         uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: 'Wait before retry (if needed)'
+        if: steps.deploy1.outcome != 'success'
+        run: sleep 10
+
+      # Attempt 2 (only runs if attempt 1 failed)
+      - name: 'Deploy to GitHub Pages (attempt 2)'
+        id: deploy2
+        if: steps.deploy1.outcome != 'success'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      - name: 'Wait before retry 2 (if needed)'
+        if: steps.deploy2.outcome != 'success'
+        run: sleep 20
+
+      # Attempt 3 (only runs if attempt 2 failed)
+      - name: 'Deploy to GitHub Pages (attempt 3)'
+        id: deploy3
+        if: steps.deploy2.outcome != 'success'
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+
+      # Final check: fail the job only if all attempts failed
+      - name: 'Fail if all deploy attempts failed'
+        run: |
+          if [ "${{ steps.deploy1.outcome }}" != "success" ] && [ "${{ steps.deploy2.outcome }}" != "success" ] && [ "${{ steps.deploy3.outcome }}" != "success" ]; then
+            echo "All deploy attempts failed."
+            exit 1
+          else
+            echo "Pages deploy succeeded."
+          fi
